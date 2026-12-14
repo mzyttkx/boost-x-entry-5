@@ -8,6 +8,8 @@ import { join } from 'node:path';
 const BOT_DIR = process.env.MAKEFUN_BOT_DIR ?? '/bot';
 const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 const PLACEHOLDER = /^100000000000000000[1-4]$/;
+const PLAY_CODE = 'makefun-sundae-banister-cupcake';
+const MIN_ID_LENGTH = 18;
 
 const raw = readFileSync(join(BOT_DIR, 'POSTS.json'), 'utf8');
 const data = JSON.parse(raw) as { posts?: unknown };
@@ -25,16 +27,23 @@ const posts = data.posts.map((value) => {
   const [, who, id] = m;
   if (handle === null) handle = who;
   if (who !== handle) throw new Error('all posts must come from one X account');
+  if (PLACEHOLDER.test(id)) throw new Error(`placeholder post id ${id} must be replaced before submission`);
+  if (id.length < MIN_ID_LENGTH) throw new Error(`post id ${id} is implausibly short`);
   if (seen.has(id)) throw new Error(`duplicate post id ${id}`);
   seen.add(id);
   return { url: value, handle: who, id, placeholder: PLACEHOLDER.test(id) };
 });
 
+for (let i = 1; i < posts.length; i++) {
+  if (BigInt(posts[i].id) <= BigInt(posts[i - 1].id)) throw new Error('post ids must be in chronological order');
+}
+
 const summary = {
   competition: 'boost-x-daily-20261213-2000',
   handle,
   count: posts.length,
-  placeholders: posts.filter((p) => p.placeholder).length,
+  placeholders: 0,
+  playCode: PLAY_CODE,
   posts,
 };
 
